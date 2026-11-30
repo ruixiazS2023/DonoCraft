@@ -1,0 +1,111 @@
+// Real Electron execution of the P0 host/RPC boundary, without paid services or user projects.
+const { app, protocol } = require('electron');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { initializeProject, workflowState } = require('./project-store.cjs');
+const { PluginStore } = require('./plugin-store.cjs');
+const { PluginHost } = require('./plugin-host.cjs');
+const { createElectronSandbox, SCHEME_PRIVILEGES } = require('./plugin-sandbox.cjs');
+const { dialoguePlugin, canvasLayoutPlugin, probePlugin } = require('./plugin-smoke-fixtures.cjs');
+const root = process.env.DONOCRAFT_DESKTOP_SMOKE_ROOT;
+if (!root) throw new Error('请通过 scripts/run-electron-smoke.cjs 运行');
+app.setPath('userData', path.join(root, 'profile'));
+protocol.registerSchemesAsPrivileged([SCHEME_PRIVILEGES]);
+// Keep this headless harness alive between its short-lived sandbox windows.
+app.on('window-all-closed', () => {});
+app.whenReady().then(async () => {
+  const sandbox = createElectronSandbox({ preloadPath: path.join(__dirname, 'plugin-sandbox-preload.cjs') });
+  const store = new PluginStore(path.join(root, 'plugins'));
+  const host = new PluginHost({ store, sandbox });
+  let stage = 'initialize';
+  try {
+    const a = { ...await initializeProject(path.join(root, 'a')), sessionId: 'session-a' };
+    const b = { ...await initializeProject(path.join(root, 'b')), sessionId: 'session-b' };
+    host.open(a);
+    const install = async plugin => {
+      const result = await host.draft(plugin.manifest, { [plugin.manifest.entry]: plugin.code, ...(plugin.files || {}) });
+      assert.equal(result.plugin.status, 'tested', JSON.stringify(result.examples));
+      host.manage('install', a.sessionId, plugin.manifest.id, plugin.manifest.version);
+    };
+    const plugin = dialoguePlugin();
+    plugin.manifest.resources = ['data/limit.json'];
+    plugin.files = { 'data/limit.json': '{"limit":10}' };
+    plugin.code = `donocraft.tool('dialogue_length_check', async () => {
+      const project = await donocraft.request('project.read', {});
+      const resource = JSON.parse(await donocraft.request('package.read', {path:'data/limit.json'}));
+      let denied = false;
+      try { await donocraft.request('canvas.read', {}); } catch { denied = true; }
+      if (!denied || typeof globalThis.process !== 'undefined') throw new Error('权限越界');
+      return {checked:project.shots.length, limit:resource.limit, long:[]};
+    });`;
+    stage = 'resource RPC draft/install';
+    await install(plugin);
+    stage = 'resource RPC run';
+    const [entry] = host.tools(a);
+    assert.equal((await host.run(entry, { maxCharacters: 10 }, a)).limit, 10);
+    stage = 'same-name plugin';
+    const other = dialoguePlugin(); other.manifest.id = 'local.other-check';
+    await install(other);
+    assert.equal(new Set(host.tools(a).map(item => item.modelName)).size, 2);
+    stage = 'canvas command';
+    await install(canvasLayoutPlugin());
+    const [command] = host.commands(a.sessionId);
+    const before = workflowState(a);
+    const preview = await host.preview(a.sessionId, command.id, {});
+    assert.deepEqual(workflowState(a), before);
+    host.apply(a.sessionId, preview.proposalId);
+    assert.deepEqual(workflowState(a), preview.after);
+    host.undo(a.sessionId, preview.proposalId);
+    assert.deepEqual(workflowState(a), before);
+    stage = 'upgrade';
+    await install(dialoguePlugin('0.2.0'));
+    host.manage('rollback', a.sessionId, plugin.manifest.id);
+    assert.equal(host.tools(a).find(item => item.pluginId === plugin.manifest.id).version, '0.1.0');
+    stage = 'project switch';
+    host.open(b);
+    assert.equal(host.tools(b).length, 0);
+    assert.throws(() => host.apply(a.sessionId, preview.proposalId), /会话已失效/);
+    host.open({ ...a, sessionId: 'new-session-a' });
+    await assert.rejects(host.run(entry, { maxCharacters: 10 }, a), /会话已失效/);
+    const { manifest, code } = probePlugin();
+    const parsed = require('./plugin-manifest.cjs').parseManifest(manifest);
+    const probe = name => sandbox.run({ tool: parsed.tools.find(item => item.name === name), code }, {});
+    stage = 'network probe';
+    assert.deepEqual(await probe('probe_network'), { fetch: 'blocked', image: 'blocked' });
+    stage = 'global probe';
+    const globals = await probe('probe_globals');
+    assert.equal(globals.require, 'undefined');
+    assert.equal(globals.process, 'undefined');
+    assert.equal(globals.ipc, 'undefined');
+    stage = 'cancellation';
+    const controller = new AbortController();
+    const loop = sandbox.run({ tool: parsed.tools.find(item => item.name === 'probe_loop'), code }, {}, null, null, { signal: controller.signal });
+    setTimeout(() => controller.abort(), 150);
+    await assert.rejects(loop, /已停止/);
+    stage = 'large output';
+    await assert.rejects(probe('probe_huge'), /超过 64KB/);
+    // Manifest syntax checks can pass while runtime registration fails. No partial contributions may remain.
+    stage = 'registration failure';
+    const broken = dialoguePlugin(); broken.manifest.id = 'local.broken';
+    broken.code = `if (false) { donocraft.tool('dialogue_length_check', () => ({})); }`;
+    store.saveDraft(broken.manifest, { 'index.js': broken.code });
+    // Bypass the sample gate only for this probe of post-install runtime failure handling.
+    store.recordTest(broken.manifest.id, '0.1.0', [{ passed: true }], store.load(broken.manifest.id, '0.1.0').hashes);
+    host.manage('install', 'new-session-a', broken.manifest.id, '0.1.0');
+    const badEntry = host.tools(a).find(item => item.pluginId === broken.manifest.id);
+    await assert.rejects(host.run(badEntry, { maxCharacters: 10 }, a), /注册失败/);
+    assert.equal(host.tools(a).some(item => item.pluginId === broken.manifest.id), false);
+    broken.manifest.id = 'local.partial';
+    broken.code = `donocraft.tool('dialogue_length_check', () => ({checked:0,limit:10,long:[]})); throw new Error('startup failed');`;
+    store.saveDraft(broken.manifest, { 'index.js': broken.code });
+    store.recordTest(broken.manifest.id, '0.1.0', [{ passed: true }], store.load(broken.manifest.id, '0.1.0').hashes);
+    host.manage('install', 'new-session-a', broken.manifest.id, '0.1.0');
+    const partial = host.tools(a).find(item => item.pluginId === broken.manifest.id);
+    await assert.rejects(host.run(partial, { maxCharacters: 10 }, a), /加载出错/);
+    assert.equal(host.tools(a).some(item => item.pluginId === broken.manifest.id), false);
+    assert.equal(sandbox.running, 0);
+    assert.equal(sandbox.pages.size, 0);
+    console.log('P0 Electron passed: package resources/RPC, denied capabilities, scoped instances, alias collisions, commands apply/undo, rollback, stale handles, registration cleanup, network/Node isolation and cancellation. No paid calls.');
+  } catch (error) { console.error('P0 stage:', stage); throw error; } finally { host.close(); }
+}).then(() => app.quit()).catch(error => { console.error(error); app.exit(1); });

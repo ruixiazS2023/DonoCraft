@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ESNext",
+      "DOM"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@deepseek-ai/cosmokit": [
+        "./cosmokit/src/index.ts"
+      ]
+    },
+    "noImplicitAny": false,
+    "noImplicitThis": false,
+    "strictFunctionTypes": false
+  },
+  "include": [
+    "cordis/src/**/*.ts",
+    "cosmokit/src/**/*.ts"
+  ]
+}

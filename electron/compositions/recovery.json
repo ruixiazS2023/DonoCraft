@@ -1,0 +1,31 @@
+{
+  "api": 1,
+  "id": "official.recovery",
+  "mode": "recovery",
+  "plugins": [
+    {
+      "use": "official.project-state"
+    },
+    {
+      "use": "official.policy"
+    },
+    {
+      "use": "official.models"
+    },
+    {
+      "use": "official.settings"
+    },
+    {
+      "use": "official.extensions"
+    },
+    {
+      "use": "official.updates"
+    },
+    {
+      "use": "official.workbench.recovery"
+    },
+    {
+      "use": "official.projects"
+    }
+  ]
+}

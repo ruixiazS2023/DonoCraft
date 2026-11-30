@@ -1,0 +1,30 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
+const { createHash } = require('node:crypto');
+const sharp = require('sharp');
+const { thumbnail } = require('./thumbnail-cache.cjs');
+const { assetResponse } = require('./asset-response.cjs');
+test('bounded thumbnails reuse concurrent work, preserve ratio, keep original and reject missing source', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dono-thumb-')); t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const file = path.join(root, 'source.png');
+  const data = await sharp({ create: { width: 1920, height: 1080, channels: 4, background: '#89a79580' } }).png().toBuffer();
+  await fs.writeFile(file, data);
+  const asset = { file, sizeBytes: data.length, mimeType: 'image/png', sha256: createHash('sha256').update(data).digest('hex') };
+  const [a, b] = await Promise.all([thumbnail(asset), thumbnail(asset)]); assert.equal(a, b);
+  const info = await sharp(a).metadata(); assert.equal(info.width, 640); assert.equal(info.height, 360); assert.ok(info.hasAlpha);
+  const request = method => new Request('https://local.invalid/asset?thumbnail=1', { method });
+  const small = await assetResponse(asset, request('GET')); assert.equal(small.headers.get('content-type'), 'image/webp');
+  assert.deepEqual(Buffer.from(await small.arrayBuffer()), a);
+  assert.equal((await assetResponse(asset, request('HEAD'))).body, null);
+  assert.equal((await assetResponse(asset, request('POST'))).status, 405);
+  assert.deepEqual(Buffer.from(await (await assetResponse(asset, new Request('https://local.invalid/asset'))).arrayBuffer()), data);
+  await fs.unlink(file); await assert.rejects(assetResponse(asset, request('GET')));
+});
+test('failed decode clears in-flight cache and later retry works', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dono-thumb-retry-')); t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const asset = { file: path.join(root, 'source.png'), sha256: 'retry-fixture' };
+  await fs.writeFile(asset.file, 'broken'); await assert.rejects(thumbnail(asset));
+  await sharp({ create: { width: 32, height: 16, channels: 3, background: '#ddd' } }).png().toFile(asset.file);
+  assert.equal((await sharp(await thumbnail(asset)).metadata()).width, 32);
+});

@@ -1,0 +1,53 @@
+const {_electron,expect}=require('@playwright/test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+(async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'donocraft-authoring-'));
+ const app=await _electron.launch({args:[path.join(__dirname,'agent-smoke-bootstrap.cjs')],env:{...process.env,DONOCRAFT_AGENT_SMOKE_ROOT:root}});
+ const page=await app.firstWindow();page.setDefaultTimeout(15000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const bridge=(method,...args)=>page.evaluate(({method,args})=>window.donocraftDesktop[method](...args),{method,args});
+ const send=async text=>{await page.getByRole('textbox',{name:'消息',exact:true}).fill(text);await page.getByRole('button',{name:/^(发送|排队发送)$/}).click();};
+ const cards=()=>page.locator('.agent-exchange').last().getByRole('region',{name:'插件草稿',exact:true});
+ let stage='initialize';
+ try{
+  await page.waitForFunction(()=>window.donocraftDesktop);
+  const project=await bridge('createProject');
+  await bridge('saveProviderSettings',{agent:{providerId:'openai',baseUrl:'https://fixture.invalid/v1',model:'fixture-agent',apiKey:'fixture-key'},image:{providerId:'local-demo',baseUrl:'',model:'demo-v1'},video:{providerId:'local-demo',baseUrl:'',model:'demo-v1'}});
+  await page.reload();const original=await bridge('readWorkspace',project.sessionId);
+  stage='natural-language tool chain reads template, diagnoses broken JS, repairs immutable version';
+  await send('做一个角色关系面板和编剧布局');
+  await expect(cards()).toHaveCount(2);await expect(cards().last().getByRole('button',{name:'安装并启用',exact:true})).toBeVisible();
+  const versions=(await bridge('listPlugins',project.sessionId)).find(plugin=>plugin.id==='local.character-room');
+  assert.equal(versions.enabledVersion,null);assert.equal(versions.versions.find(item=>item.version==='0.1.0').status,'test_failed');
+  stage='isolated clickable preview and fixture snapshots';
+  await cards().last().getByRole('button',{name:'源码与预览',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'插件源码与隔离预览',exact:true});
+  await dialog.getByRole('button',{name:'打开隔离预览',exact:true}).click();
+  await dialog.getByLabel('预览视图',{exact:true}).selectOption('local.character-room/view/characters');
+  const frame=dialog.locator('section .plugin-view').frameLocator('iframe');
+  await expect(frame.locator('#cast')).toContainText('林夏');
+  await frame.getByRole('button',{name:'查看人物关系'}).click();await expect(frame.locator('#relation-state')).toHaveText('林夏 ↔ 老周：旧信牵连');
+  await dialog.getByLabel('预览视图',{exact:true}).selectOption('local.character-room/view/notebook');
+  await dialog.locator('section .plugin-view').frameLocator('iframe').locator('#notes').fill('仅在隔离预览里写入');
+  await expect(dialog.locator('section .plugin-view').getByRole('status')).toHaveText('未保存 · 恢复草稿已保留');
+  const creative = value => Object.fromEntries(Object.entries(value).filter(([key]) => !require('../shared/desktop-write-policy.cjs').VIEW_FIELDS.includes(key)));
+  assert.deepEqual(creative(await bridge('readWorkspace',project.sessionId)),creative(original));
+  assert.equal((await bridge('pluginCatalog',project.sessionId)).views.length,0);
+  const previewDirs=await fs.readdir(path.join(root,'profile/plugin-previews'));assert.equal(previewDirs.length,1);
+  await dialog.getByRole('button',{name:'关闭',exact:true}).click();
+  await expect.poll(()=>fs.readdir(path.join(root,'profile/plugin-previews'))).toEqual([]);
+  stage='install exact version, modify source, inspect diff and export';
+  await cards().last().getByRole('button',{name:'安装并启用',exact:true}).click();
+  await expect(cards().last().getByRole('status').first()).toHaveText('已安装并启用');
+  await send('把角色关系工作室改成蓝色');
+  await expect(cards().last().getByRole('button',{name:'安装并启用',exact:true})).toBeVisible();
+  const source=await bridge('readPluginSource','local.character-room','0.3.0');assert.ok(source.changes.some(item=>item.file==='studio.css'&&item.type==='modified'));
+  assert.equal((await bridge('listPlugins',project.sessionId)).find(plugin=>plugin.id==='local.character-room').enabledVersion,'0.2.0');
+  const exported=path.join(root,'studio-source.json');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file})},exported);
+  assert.equal(await bridge('exportPluginSource','local.character-room','0.3.0'),true);
+  const bundle=JSON.parse(await fs.readFile(exported,'utf8'));assert.equal(bundle.format,'donocraft-plugin');assert.deepEqual(bundle.files,source.files);assert.ok(!Object.keys(bundle).some(key=>/project|credential|profile/.test(key)));
+  await fs.mkdir('test-results/plugin-p2',{recursive:true});await page.screenshot({path:'test-results/plugin-p2/authoring.png'});
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,scope:'Donut fixture model: read template, broken JS diagnostics, repair, clickable isolated preview/notes, cleanup, install, natural-language modification/diff/export',paidCalls:0,realModelQualityTested:false}));
+ }catch(error){console.error('P2 failed at',stage,errors);await fs.mkdir('test-results/plugin-p2',{recursive:true});await page.screenshot({path:'test-results/plugin-p2/failure.png'}).catch(()=>{});throw error;}
+ finally{await app.close();await fs.rm(root,{recursive:true,force:true});}
+})().catch(error=>{console.error(error);process.exitCode=1});

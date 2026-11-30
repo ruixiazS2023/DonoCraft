@@ -1,0 +1,374 @@
+{
+  "format": 2,
+  "api": "^1.0.0",
+  "runtime": "web",
+  "entry": "index.js",
+  "resources": [
+    "notes.html",
+    "notes.js",
+    "characters.html",
+    "characters.js",
+    "studio.css",
+    "subtitles.py",
+    "build-preview.sh"
+  ],
+  "id": "local.screenwriter-studio",
+  "name": "编剧工作室",
+  "version": "0.6.0",
+  "description": "把剧本、角色观察与创作笔记放在同一个工作区。笔记按项目和文档独立保存。",
+  "tools": [
+    {
+      "name": "scene_check",
+      "title": "场景结构检查",
+      "description": "对输入文本生成本地结构检查报告，不调用模型。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object",
+            "properties": {
+              "focus": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "focus"
+            ],
+            "additionalProperties": false
+          },
+          "input": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "config",
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "report",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "permissions": []
+    }
+  ],
+  "contributes": {
+    "commands": [],
+    "views": [
+      {
+        "name": "notebook",
+        "title": "创作笔记",
+        "entry": "notes.html",
+        "permissions": []
+      },
+      {
+        "name": "characters",
+        "title": "角色观察",
+        "entry": "characters.html",
+        "permissions": [
+          "project.read"
+        ]
+      }
+    ],
+    "workspaces": [
+      {
+        "name": "screenwriting",
+        "title": "编剧工作室",
+        "primary": {
+          "builtin": "script"
+        },
+        "secondary": {
+          "view": "characters",
+          "width": 280
+        }
+      },
+      {
+        "name": "story_room",
+        "title": "故事构思室",
+        "primary": {
+          "view": "notebook"
+        },
+        "secondary": {
+          "view": "characters",
+          "width": 280
+        }
+      }
+    ],
+    "agents": [
+      {
+        "name": "writer",
+        "title": "编剧",
+        "instructions": "围绕用户任务创作或修改剧本。先读取剧本，再用 script_edit 实际修改；不得声称未执行的修改已经完成。保留不相关内容。",
+        "model": "current",
+        "memory": "project",
+        "permissions": [
+          "project.read",
+          "project.write"
+        ],
+        "tools": [
+          "script_read",
+          "project_overview",
+          "script_edit"
+        ],
+        "outputSchema": null,
+        "budget": {
+          "modelSteps": 6,
+          "toolCalls": 6,
+          "timeoutSeconds": 120
+        }
+      },
+      {
+        "name": "reviewer",
+        "title": "审稿",
+        "instructions": "审查剧本中的动机、冲突与连续性，给出简短可操作的修订意见，不修改项目。",
+        "model": "current",
+        "memory": "project",
+        "permissions": [
+          "project.read"
+        ],
+        "tools": [
+          "script_read",
+          "project_overview"
+        ],
+        "outputSchema": null,
+        "budget": {
+          "modelSteps": 6,
+          "toolCalls": 6,
+          "timeoutSeconds": 120
+        }
+      }
+    ],
+    "drivers": [
+      {
+        "name": "writers_room",
+        "title": "编剧审稿协作",
+        "description": "编剧初稿→审稿→编剧按意见修订一次。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "task"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "summary",
+            "runs"
+          ],
+          "additionalProperties": false
+        },
+        "permissions": [
+          "project.read",
+          "project.write"
+        ],
+        "agents": [
+          "writer",
+          "reviewer"
+        ],
+        "budget": {
+          "agentCalls": 3,
+          "timeoutSeconds": 360
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "name": "scene_check",
+        "title": "场景检查报告",
+        "typeVersion": 1,
+        "input": {
+          "id": "check:in",
+          "accepts": [
+            "text"
+          ],
+          "label": "剧本文本"
+        },
+        "output": {
+          "id": "check:out",
+          "type": "json",
+          "label": "结构报告"
+        },
+        "configSchema": {
+          "type": "object",
+          "properties": {
+            "focus": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "focus"
+          ],
+          "additionalProperties": false
+        },
+        "defaults": {
+          "focus": "动机、冲突与转折"
+        },
+        "execution": {
+          "kind": "tool",
+          "name": "scene_check"
+        }
+      },
+      {
+        "name": "review_agent",
+        "title": "审稿 Agent 步骤",
+        "typeVersion": 1,
+        "input": {
+          "id": "agent:in",
+          "accepts": [
+            "text",
+            "json"
+          ],
+          "label": "剧本 / 报告"
+        },
+        "output": {
+          "id": "agent:out",
+          "type": "text",
+          "label": "审稿文字"
+        },
+        "configSchema": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "defaults": {},
+        "execution": {
+          "kind": "agent",
+          "name": "reviewer"
+        }
+      },
+      {
+        "name": "human_review",
+        "title": "文本人工审核",
+        "typeVersion": 1,
+        "input": {
+          "id": "review:in",
+          "accepts": [
+            "text"
+          ],
+          "label": "待审文本"
+        },
+        "output": {
+          "id": "review:out",
+          "type": "text",
+          "label": "已审文本"
+        },
+        "configSchema": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "defaults": {},
+        "execution": {
+          "kind": "review",
+          "name": null
+        }
+      }
+    ],
+    "triggers": [
+      {
+        "name": "shot_completed",
+        "title": "镜头完成结构检查",
+        "event": "job.completed",
+        "node": "scene_check",
+        "limit": 10
+      }
+    ],
+    "localTasks": [
+      {
+        "name": "subtitles",
+        "title": "Python 批量字幕",
+        "purpose": "run",
+        "interpreter": "python3",
+        "entry": "subtitles.py",
+        "args": [],
+        "outputs": [
+          "subtitles.srt"
+        ],
+        "timeoutSeconds": 30
+      },
+      {
+        "name": "build_preview",
+        "title": "Shell 构建预览资源",
+        "purpose": "build",
+        "interpreter": "sh",
+        "entry": "build-preview.sh",
+        "args": [],
+        "outputs": [
+          "built/preview.html"
+        ],
+        "timeoutSeconds": 30
+      }
+    ]
+  },
+  "examples": [
+    {
+      "tool": "scene_check",
+      "input": {
+        "config": {
+          "focus": "动机"
+        },
+        "input": [
+          {
+            "kind": "text",
+            "text": "林夏：离开。"
+          }
+        ]
+      },
+      "expect": {
+        "text": "林夏：离开。"
+      }
+    }
+  ],
+  "publisher": {
+    "type": "local"
+  }
+}

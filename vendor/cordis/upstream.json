@@ -1,0 +1,67 @@
+{
+  "repository": "https://github.com/deepseek-ai/deepseek-harness",
+  "commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+  "path": "vendor/cordis",
+  "files": [
+    {
+      "path": "vendor/cordis/LICENSE",
+      "gitBlob": "9fdec8c979b135b9433ad31949828f42a8eaa8a6",
+      "sha256": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7"
+    },
+    {
+      "path": "vendor/cordis/README.md",
+      "gitBlob": "950d4e683a55bfd6b8811caab97eeac04ca93b65",
+      "sha256": "0a1dbda41b05bd43b6df63db73c3f1be8311facbd58866ca0a5bfcc5dc4341f8"
+    },
+    {
+      "path": "vendor/cordis/package.json",
+      "gitBlob": "1699637857f8fce16fc107544e0745c162ea8e57",
+      "sha256": "f2f434042ae760e4a19a792873a174c9c69b5a984d0a3a196a0b5cfc42e1f2f1"
+    },
+    {
+      "path": "vendor/cordis/src/context.ts",
+      "gitBlob": "b7dcf44ff6003f5443fa6e117ebdc623ae13f8ec",
+      "sha256": "fd5a4f1d2bc6b8b34729c87fda7639a07759ce07fb070ab05374acbcb9ccdc0e"
+    },
+    {
+      "path": "vendor/cordis/src/events.ts",
+      "gitBlob": "9e7b6a6633bd661309968cc7743754d16965f62c",
+      "sha256": "a464c843822da4eb31a8d998c5e2216a817b8a7dfeacb6e1aab7f830e7320d6b"
+    },
+    {
+      "path": "vendor/cordis/src/fiber.ts",
+      "gitBlob": "6da19b4767c79a9f8a019e701fa852a0b07d4072",
+      "sha256": "b64c3a97f15f0381479dcf3d25965e56dc4cecfa4a0881fc055a49f65b9945df"
+    },
+    {
+      "path": "vendor/cordis/src/index.ts",
+      "gitBlob": "5c27008b44d50b8319ab3828ba02bd94adc5aa16",
+      "sha256": "071fb226e9a21556625e4391b28e6641b9b34b1cd402155246e0437993d8b740"
+    },
+    {
+      "path": "vendor/cordis/src/logger.ts",
+      "gitBlob": "0dc97c16b35351fa74e811515e7e28ab45144962",
+      "sha256": "a6836ace311d0bd1abc9c1211cffcba73eff61c89ca47641efd82d91747401cb"
+    },
+    {
+      "path": "vendor/cordis/src/reflect.ts",
+      "gitBlob": "89123616a0cb99c8f97b312d76340f797cbe2d1f",
+      "sha256": "047f01fcdef2aa34b4afc39deaf18c16733fabd2a5ef0d55e5c2595b22caadfd"
+    },
+    {
+      "path": "vendor/cordis/src/registry.ts",
+      "gitBlob": "478cf036cb2339fcd6c092ee0cb6f2babc500014",
+      "sha256": "34bbd60ae502b4f85201c204afb52a9acabde6878d9278493478c1b2183debd3"
+    },
+    {
+      "path": "vendor/cordis/src/service.ts",
+      "gitBlob": "dc5742f8c22d338e6aee874b5bca51b3e3031165",
+      "sha256": "614205c6ce7cf1a057b8b352e96aa4fcd734c967a3d2283a126c9c61f268e3be"
+    },
+    {
+      "path": "vendor/cordis/src/utils.ts",
+      "gitBlob": "07f52e6477b2ecd7cc402c3025468c959cad7271",
+      "sha256": "c68bab85514ebd8cb08227367ea306b0109a214cd10965c497474eeadaaca756"
+    }
+  ]
+}

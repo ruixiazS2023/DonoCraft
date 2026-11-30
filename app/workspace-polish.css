@@ -1,0 +1,164 @@
+/* Desktop visual rhythm. All colors follow the existing light/dark theme. */
+:root {
+  --motion-feedback: 130ms;
+  --motion-panel: 220ms;
+  --motion-layout: 300ms;
+  --motion-settle: cubic-bezier(.22, 1, .36, 1);
+  --motion-press: cubic-bezier(.2, .8, .2, 1);
+  --wb-motion: var(--motion-feedback);
+  --wb-ease: var(--motion-settle);
+  --wb-bg: #121618;
+  --wb-canvas: #101416;
+  --wb-panel: #1b2023;
+  --wb-raised: #252d30;
+  --wb-line: #344044;
+  --wb-accent: #a1dfcc;
+  --wb-shadow: 0 18px 64px #00000026, 0 2px 8px #00000012, inset 0 1px 0 #ffffff08;
+}
+:root[data-theme="light"] {
+  --wb-bg: #eef1ee;
+  --wb-canvas: #e8eeea;
+  --wb-panel: #fdfefd;
+  --wb-raised: #eaf0ec;
+  --wb-line: #d5dfd9;
+  --wb-accent: #286b57;
+  --wb-shadow: 0 18px 64px #294c3614, 0 2px 8px #294c3608, inset 0 1px 0 #fff;
+}
+.workbench {
+  --creation-edge: color-mix(in srgb, var(--wb-line) 66%, transparent);
+  --creation-shadow: 0 4px 18px #00000008, inset 0 1px 0 color-mix(in srgb, var(--wb-text) 3%, transparent);
+  -webkit-font-smoothing: antialiased;
+}
+.workbench :is(button, a, summary, input, textarea, select) {
+  transition-timing-function: var(--motion-settle);
+}
+.workbench button {
+  border-radius: 8px;
+  transition: color var(--motion-feedback) var(--motion-settle), background-color var(--motion-feedback) var(--motion-settle),
+    border-color var(--motion-feedback) var(--motion-settle), box-shadow var(--motion-panel) var(--motion-settle),
+    scale var(--motion-feedback) var(--motion-press);
+}
+/* Individual scale leaves existing positioning and drag transforms intact. */
+.workbench button:enabled:active:not(.dono-floating-launcher) { scale: .97; }
+.workbench :is(button, a, summary, input, textarea, select):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--wb-accent) 80%, transparent);
+  outline-offset: 3px;
+}
+.workbench :is(input, textarea):not(:disabled) { caret-color: var(--wb-accent); }
+.workbench-header { padding-right: 20px; }
+.workbench .local-project-picker-trigger { font-weight: 550; }
+.creation-resource-rail { border-color: transparent; border-radius: 16px; background: color-mix(in srgb, var(--wb-panel) 70%, var(--wb-bg)); box-shadow: none; }
+.workbench .creation-resource-rail > button { border-radius: 11px; }
+.creation-resource-rail > button > svg { stroke-width: 1.65; }
+.workbench .creation-resource-rail > button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--wb-accent) 12%, var(--wb-panel));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wb-accent) 8%, transparent);
+}
+.agent-workspace > :is(.agent-conversation, .agent-work-surface) { border-radius: 16px; border-color: var(--creation-edge); box-shadow: var(--creation-shadow); }
+.agent-conversation-heading, .agent-work-heading { border-bottom-color: var(--creation-edge); }
+.agent-conversation-heading { gap: 9px; padding-inline: 18px; }
+.agent-heading-avatar { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; color: var(--wb-accent); border-radius: 9px; background: color-mix(in srgb, var(--wb-accent) 8%, transparent); }
+.agent-conversation-title > .agent-task-status { font-weight: 550; }
+.agent-presence-label { gap: 6px; }
+.agent-presence-label::before { content: ''; flex: 0 0 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--dono-accent); }
+.agent-conversation:is([data-dono-state="thinking"], [data-dono-state="working"]) .agent-presence-label::before { animation: studio-presence 1.6s var(--motion-settle) infinite; }
+.workbench .agent-composer { border-radius: 18px; border-color: color-mix(in srgb, var(--wb-line) 85%, transparent); background: color-mix(in srgb, var(--wb-bg) 56%, var(--wb-panel)); box-shadow: 0 4px 16px #00000008, inset 0 1px 0 color-mix(in srgb, var(--wb-text) 3%, transparent); transition: border-color var(--motion-panel) var(--motion-settle), box-shadow var(--motion-panel) var(--motion-settle); }
+.workbench .agent-composer:focus-within { border-color: color-mix(in srgb, var(--wb-accent) 55%, var(--wb-line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--wb-accent) 5%, transparent), 0 4px 16px #00000008; }
+.agent-composer textarea { line-height: 1.65; }
+.agent-transcript { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--wb-muted) 26%, transparent) transparent; }
+.agent-workspace .agent-task-sidebar { border-color: var(--creation-edge); }
+.agent-task-sidebar > header strong { font-size: 12px; font-weight: 600; }
+.agent-thread-title > strong { font-weight: 450; }
+.agent-thread-row { transition: background-color var(--motion-feedback) var(--motion-settle); }
+.conversation-fullscreen .agent-thread-row:has(> button[aria-current]) { background: color-mix(in srgb, var(--wb-accent) 7%, var(--wb-panel)); }
+.agent-task-sidebar .agent-sidebar-label { font-size: 11px; }
+.agent-workspace.conversation-fullscreen > .agent-task-sidebar { background: var(--wb-bg); }
+.agent-workspace.conversation-fullscreen > .agent-conversation { border-radius: 0; box-shadow: none; }
+.conversation-fullscreen .agent-conversation-heading { flex-basis: 56px; }
+.conversation-fullscreen .agent-composer-area { padding-bottom: 20px; }
+.agent-object-card { animation-timing-function: var(--motion-settle); animation-duration: var(--motion-panel); }
+.workbench .production-toolbar { background: var(--wb-panel); border-bottom-color: var(--creation-edge); }
+.workbench .production-tools button { border-radius: 8px; }
+.workbench :is(.production-tools, .document-actions) > button > svg { stroke-width: 1.65; }
+.production-context strong { font-weight: 550; }
+.workbench .node-media { border-radius: 12px; transition: border-color var(--motion-feedback) var(--motion-settle), box-shadow var(--motion-panel) var(--motion-settle); }
+.workbench .production-node.selected .node-media { box-shadow: 0 0 0 3px color-mix(in srgb, var(--node-accent) 12%, transparent), 0 8px 24px #0000001a; }
+.workbench .node-caption { font-weight: 500; }
+.workbench .shot-workspace-tabs { gap: 5px; }
+.workbench .shot-workspace-tabs [role="tab"] { border-radius: 8px; }
+.workbench .shot-workspace-tabs [aria-selected="true"] { background: color-mix(in srgb, var(--wb-accent) 8%, var(--wb-panel)); }
+.workbench :is(.global-settings-dialog, .workbench-dialog) { border-radius: 18px; border-color: var(--creation-edge); box-shadow: var(--wb-shadow); }
+.workbench .global-settings-dialog > header { min-height: 60px; border-bottom-color: var(--creation-edge); }
+.global-settings-navigation { gap: 4px; padding-top: 18px; border-right-color: var(--creation-edge); }
+.workbench .global-settings-navigation button { border-radius: 9px; }
+.workbench .global-settings-navigation button[aria-selected="true"] { border-color: transparent; background: color-mix(in srgb, var(--wb-accent) 8%, var(--wb-panel)); }
+/* Native discrete transitions keep dialogs modal and focus-managed while closing. */
+.workbench dialog { opacity: 0; translate: 0 8px; scale: .99; transition: opacity var(--motion-panel) var(--motion-settle), translate var(--motion-panel) var(--motion-settle), scale var(--motion-panel) var(--motion-settle), display var(--motion-panel) allow-discrete, overlay var(--motion-panel) allow-discrete; }
+.workbench dialog[open] { opacity: 1; translate: 0 0; scale: 1; }
+.workbench dialog::backdrop { background: #07100d66; opacity: 0; transition: opacity var(--motion-panel) var(--motion-settle), display var(--motion-panel) allow-discrete, overlay var(--motion-panel) allow-discrete; }
+.workbench dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  .workbench dialog[open] { opacity: 0; translate: 0 8px; scale: .99; }
+  .workbench dialog[open]::backdrop { opacity: 0; }
+}
+.agent-workspace .unified-canvas > .resource-panel { animation: studio-drawer-enter var(--motion-panel) var(--motion-settle); }
+.agent-workspace .unified-canvas > .inspector-panel { animation: studio-inspector-enter var(--motion-panel) var(--motion-settle); }
+.agent-thread-menu, .agent-rename-dialog { animation: studio-pop-enter var(--motion-panel) var(--motion-settle); }
+.creation-active > .agent-work-surface { animation-duration: var(--motion-layout); }
+@keyframes studio-drawer-enter { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes studio-inspector-enter { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes studio-pop-enter { from { opacity: 0; transform: translateY(5px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes studio-presence { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+/* Snapshot only the major surfaces. The live DOM, drafts and media stay mounted. */
+:root { view-transition-name: none; }
+.agent-workspace > .agent-conversation { view-transition-name: dono-conversation; }
+.agent-workspace > .agent-work-surface { view-transition-name: dono-work-surface; }
+.agent-workspace > .agent-task-sidebar { view-transition-name: dono-navigation; }
+.agent-workspace > .creation-resource-rail { view-transition-name: dono-rail; }
+.agent-workspace[data-dono-floating-open="true"] > .agent-conversation { view-transition-name: none; }
+.unified-canvas > .resource-panel { view-transition-name: dono-resources; }
+.unified-canvas > .inspector-panel { view-transition-name: dono-inspector; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: var(--motion-layout); animation-timing-function: var(--motion-settle); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--motion-panel); animation-timing-function: var(--motion-settle); }
+::view-transition-old(dono-navigation), ::view-transition-old(dono-resources) { animation-name: studio-nav-out; }
+::view-transition-new(dono-navigation), ::view-transition-new(dono-resources) { animation-name: studio-nav-in; }
+@keyframes studio-nav-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+@keyframes studio-nav-out { to { opacity: 0; transform: translateX(-12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .workbench *, .workbench *::before, .workbench *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .workbench dialog, .workbench dialog[open] { translate: none; scale: none; }
+  .workbench button:enabled:active { scale: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Reading and settings panels follow the same surface hierarchy. */
+.script-workspace { --script-page: color-mix(in srgb, var(--wb-panel) 96%, var(--wb-text)); }
+:root[data-theme="light"] .script-workspace { --script-page: #ffffff; }
+.workbench .script-scene { border-color: var(--creation-edge); box-shadow: 0 6px 28px #00000008; }
+.global-settings-content > [role="tabpanel"]:not([hidden]) { animation: studio-pop-enter var(--motion-panel) var(--motion-settle); }
+@media (prefers-reduced-motion: reduce) {
+  .global-settings-content > [role="tabpanel"]:not([hidden]) { animation: none; }
+}
+
+/* Retained work tabs keep their toolbar still; only the active surface enters. */
+.workspace-tabs { position: relative; gap: 4px; padding: 6px 8px; background: color-mix(in srgb, var(--wb-bg) 50%, var(--wb-panel)); scrollbar-width: thin; }
+.workspace-tab { position: relative; z-index: 1; border: 0; border-radius: 9px; transition: color var(--motion-feedback) var(--motion-settle), background-color var(--motion-feedback) var(--motion-settle); }
+.workspace-tab.is-active { border: 0; background: transparent; box-shadow: none; color: var(--wb-text); }
+.workspace-tab-indicator { position: absolute; z-index: 0; left: 0; top: 6px; bottom: 6px; width: 0; pointer-events: none; border-radius: 9px; transform-origin: left center; background: color-mix(in srgb, var(--wb-accent) 9%, var(--wb-panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-accent) 10%, transparent), 0 2px 6px #00000006; }
+.workbench .workspace-tab > [role="tab"] { min-height: 32px; padding: 6px 11px; font-weight: 450; }
+.workbench .workspace-tab.is-active > [role="tab"] { font-weight: 550; }
+.workspace-tab [role="tab"] > svg { stroke-width: 1.65; color: var(--wb-muted); }
+.workspace-tab.is-active [role="tab"] > svg { color: var(--wb-accent); }
+.workbench .workspace-tab > .workspace-tab-close { opacity: 0; border-radius: 6px; min-height: 24px; width: 24px; flex-basis: 24px; margin-right: 4px; transition: opacity var(--motion-feedback) var(--motion-settle), background-color var(--motion-feedback) var(--motion-settle); }
+.workbench .workspace-tab:is(.is-active, :hover, :focus-within) > .workspace-tab-close { opacity: 1; }
+.workbench .workspace-tab > button:hover { background: color-mix(in srgb, var(--wb-accent) 7%, transparent); }
+.workbench .workspace-tabs > .workspace-add-tab { z-index: 2; align-self: center; margin: 0 0 0 3px; border-radius: 8px; min-height: 30px; background: var(--wb-panel); box-shadow: -6px 0 8px var(--wb-panel); }
+.workspace-add-tab > svg { transition: rotate var(--motion-panel) var(--motion-settle); }
+.workspace-add-tab[aria-expanded="true"] > svg { rotate: 90deg; }
+.workspace-content-menu { border-radius: 13px; padding: 6px; border-color: var(--creation-edge); box-shadow: var(--wb-shadow); opacity: 0; translate: 0 -5px; transition: opacity var(--motion-panel) var(--motion-settle), translate var(--motion-panel) var(--motion-settle), display var(--motion-panel) allow-discrete, overlay var(--motion-panel) allow-discrete; }
+.workspace-content-menu:popover-open { opacity: 1; translate: 0 0; }
+.workbench .workspace-content-menu > button { min-height: 38px; border-radius: 8px; gap: 10px; }
+.workspace-content-menu small { font-size: 10px; border-radius: 4px; padding: 1px 4px; background: color-mix(in srgb, var(--wb-accent) 6%, transparent); }
+@starting-style { .workspace-content-menu:popover-open { opacity: 0; translate: 0 -5px; } }
+@media (prefers-reduced-motion: reduce) { .workspace-content-menu, .workspace-content-menu:popover-open { translate: none; } }

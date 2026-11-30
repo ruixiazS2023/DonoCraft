@@ -1,0 +1,4 @@
+
+# Preserve fixed upstream source/license bytes on every platform.
+vendor/cordis/** -text
+vendor/cosmokit/** -text

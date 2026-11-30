@@ -1,0 +1,138 @@
+// Desktop renderer and native IPC, with local model fixtures; no remote generation.
+const { _electron, expect } = require('@playwright/test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
+async function main() {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'donocraft-conversation-control-'));
+  const screenshots = path.resolve('test-results/conversation-control'); await fs.mkdir(screenshots, { recursive: true });
+  const app = await _electron.launch({ args: [path.join(__dirname, 'agent-smoke-bootstrap.cjs')], env: { ...process.env, DONOCRAFT_AGENT_SMOKE_ROOT: root } });
+  const page = await app.firstWindow(); page.setDefaultTimeout(10000);
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  const bridge = (method, ...args) => page.evaluate(({ method, args }) => window.donocraftDesktop[method](...args), { method, args });
+  const input = page.getByRole('textbox', { name: '消息', exact: true });
+  const send = async text => { await input.fill(text); await input.press('Enter'); await expect(input).toHaveValue(''); };
+  const resize = async (width, height) => { await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]); await page.setViewportSize({ width, height }); };
+  const screenshot = name => page.screenshot({ path: path.join(screenshots, `${name}.png`), animations: 'disabled' });
+  let stage = 'launch';
+  try {
+    await page.waitForFunction(() => Boolean(window.donocraftDesktop)); await resize(1440, 900);
+    const project = await bridge('createProject');
+    await bridge('saveProviderSettings', { agent: { providerId: 'openai', baseUrl: 'https://fixture.invalid/v1', model: 'fixture-old', models: ['fixture-old', 'fixture-new'], apiKey: 'fixture-key' }, image: { providerId: 'local-demo', baseUrl: '', model: 'demo-v1' }, video: { providerId: 'local-demo', baseUrl: '', model: 'demo-v1' } });
+    await page.reload(); await expect(input).toBeEnabled();
+    await send('你好'); await expect(page.locator('.agent-markdown').last()).toContainText('你好');
+    const [thread] = await bridge('listAgentThreads', project.sessionId);
+    stage = 'queue, model switch and steering';
+    await send('对话控制验收：长任务');
+    await expect.poll(async () => (await bridge('listAgentRuns', project.sessionId)).some(run => run.status === 'running')).toBe(true);
+    const before = await bridge('listAgentRuns', project.sessionId, thread.id);
+    const current = before.find(run => run.kind === 'turn' && run.status === 'running');
+    await send('下一轮');
+    const queue = page.getByRole('region', { name: '待发消息', exact: true }); await expect(queue).toContainText('下一轮');
+    await page.getByRole('button', { name: '选择 Dono 模型', exact: true }).click();
+    const picker = page.getByRole('region', { name: 'Dono 模型选择', exact: true });
+    await expect(picker).toContainText('当前轮保持原模型');
+    await picker.getByRole('button', { name: 'fixture-new', exact: true }).click();
+    await expect(page.getByRole('button', { name: '选择 Dono 模型', exact: true })).toContainText('fixture-new');
+    await send('要取消的消息');
+    await queue.getByRole('button', { name: '取消排队消息：要取消的消息', exact: true }).click();
+    await expect(queue).not.toContainText('要取消的消息');
+    await input.fill('改一下需求，当前轮继续');
+    await expect(page.locator('.agent-composer').getByRole('button', { name: '补充给本轮', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: '排队发送', exact: true })).toContainText('排队');
+    await resize(980, 812);
+    const split = page.getByRole('separator', { name: '对话栏宽度', exact: true });
+    await split.focus(); for (let index = 0; index < 15; index++) await split.press('ArrowLeft');
+    await expect.poll(() => page.locator('.agent-composer-footer').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await screenshot('current-turn-and-queue-narrow');
+    await resize(1440, 900);
+    await page.locator('.agent-composer').getByRole('button', { name: '补充给本轮', exact: true }).click(); await expect(input).toHaveValue('');
+    await expect.poll(async () => (await bridge('listAgentRuns', project.sessionId)).filter(run => run.kind === 'turn' && run.status === 'completed').length).toBe(3);
+    const finished = await bridge('listAgentRuns', project.sessionId, thread.id);
+    assert.equal(finished.find(run => run.id === current.id).model, 'fixture-old');
+    assert.equal(finished.find(run => run.goal === '下一轮').model, 'fixture-new');
+    assert.equal(finished.find(run => run.id === current.id).input.steering[0].text, '改一下需求，当前轮继续');
+    await expect(queue).toHaveCount(0); await screenshot('steered-and-queued');
+    stage = 'fork while original keeps running';
+    await send('对话控制验收：分叉');
+    await expect.poll(async () => (await bridge('listAgentRuns', project.sessionId)).some(run => run.status === 'running')).toBe(true);
+    const original = (await bridge('listAgentRuns', project.sessionId)).find(run => run.status === 'running');
+    await page.locator('.agent-turn.is-assistant').last().hover();
+    await page.getByRole('button', { name: '从这一轮分叉', exact: true }).last().click();
+    await expect(page.locator('.agent-conversation-title .agent-fork-marker')).toBeVisible();
+    await expect(page.locator('.agent-conversation-title h1')).toHaveText('你好');
+    const forked = (await bridge('listAgentThreads', project.sessionId)).find(item => item.id !== thread.id);
+    assert.equal((await bridge('listAgentRuns', project.sessionId, thread.id)).find(run => run.id === original.id).status, 'running');
+    const inherited = await bridge('listAgentRuns', project.sessionId, forked.id);
+    assert.equal(inherited.length, 4); assert.ok(inherited.every(run => run.input.inheritedFrom));
+    assert.ok(inherited.every(run => !run.output.changes.length && !run.output.pending.length));
+    await bridge('stopAgentRun', project.sessionId, original.id);
+    stage = 'desktop fullscreen and collapse';
+    await input.fill('全屏期间保留草稿');
+    await page.getByRole('button', { name: '对话全屏', exact: true }).click();
+    await expect(page.locator('.agent-workspace')).toHaveClass(/conversation-fullscreen/);
+    await expect(page.locator('.creation-resource-rail')).toBeHidden();
+    await expect(page.locator('.agent-work-surface')).toBeHidden();
+    await expect(input).toHaveValue('全屏期间保留草稿'); await screenshot('conversation-fullscreen-dark');
+    await expect(page.getByRole('button', { name: /^(窗口全屏|退出窗口全屏)$/ })).toHaveCount(0);
+    await input.press('Escape'); await expect(page.locator('.agent-workspace')).not.toHaveClass(/conversation-fullscreen/);
+    const handle = page.getByRole('separator', { name: '对话栏宽度', exact: true });
+    const assertResizeIndicator = async collapsed => {
+      await expect.poll(() => handle.evaluate((element, collapsed) => {
+        const parent = element.parentElement;
+        const left = parent.querySelector('.agent-conversation').getBoundingClientRect();
+        const right = parent.querySelector('.agent-work-surface').getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return Math.abs(box.x + box.width / 2 - (collapsed ? right.left : (left.right + right.left) / 2));
+      }, collapsed)).toBeLessThan(0.6);
+      assert.equal(await handle.evaluate(element => getComputedStyle(element, '::after').height), '40px');
+    };
+    await handle.focus(); await assertResizeIndicator(false);
+    await handle.press('Home'); await expect(page.locator('.agent-conversation')).toBeHidden();
+    await assertResizeIndicator(true);
+    await handle.press('End'); await expect(page.locator('.agent-work-surface')).toBeHidden(); await expect(input).toHaveValue('全屏期间保留草稿');
+    await page.getByRole('button', { name: '制作画布', exact: true }).click(); await expect(page.locator('.agent-work-surface')).toBeVisible();
+    await page.getByRole('button', { name: '打开项目文件', exact: true }).click();
+    const resourceHandle = page.getByRole('separator', { name: '资源栏宽度', exact: true });
+    await resourceHandle.focus(); await resourceHandle.press('Home');
+    await expect(page.locator('.resource-panel')).toHaveCount(0);
+    await page.getByRole('button', { name: '打开项目文件', exact: true }).click();
+    await expect(resourceHandle).toBeVisible();
+    await resourceHandle.press('Home');
+    stage = 'real project references and relations';
+    const graph = await bridge('getWorkflow', project.sessionId); assert.ok(graph.nodes.length >= 2);
+    await bridge('importAssets', project.sessionId, { type: 'reference', name: '对话预览参考图' });
+    const [asset] = await bridge('listProjectAssets', project.sessionId);
+    const imageNode = { ...graph.nodes[0], id: 'reference-smoke', position: { x: 0, y: 300 }, data: { kind: 'image', kindLabel: '图片素材', label: '本地参考图', meta: '项目中的真实图片', tone: 'cyan', status: graph.nodes[0].data.status, referenceVersionId: asset.latestVersion.id } };
+    await bridge('saveWorkflow', project.sessionId, { ...graph, nodes: [...graph.nodes, imageNode] });
+    const [a, b] = graph.nodes;
+    await app.evaluate((_electron, { a, b }) => { globalThis.agentSmokeVisualReply = `[${a.data.label}](dono://node/${a.id}) → [${b.data.label}](dono://node/${b.id})\n\n[本地参考图](dono://node/reference-smoke) [已经移除](dono://node/missing-node) ![外部图](https://fixture.invalid/tracker.png)`; }, { a, b });
+    await send('可视化验收');
+    const cards = page.locator('.agent-reply-references').last(); await expect(cards.locator('.agent-reference-card')).toHaveCount(4);
+    await expect.poll(() => cards.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    await expect(cards.getByRole('button', { name: '定位引用：引用内容已移除', exact: true })).toBeDisabled();
+    await expect(page.locator('.agent-reference-relations').last()).toBeVisible();
+    await cards.getByRole('button', { name: `定位引用：${a.data.label}`, exact: true }).click();
+    await expect(page.locator(`.react-flow__node[data-id="${a.id}"]`)).toHaveClass(/selected/);
+    assert.equal(await page.locator('img[src="https://fixture.invalid/tracker.png"]').count(), 0);
+    for (const theme of ['dark', 'light']) {
+      await input.fill('/settings'); await input.press('Enter');
+      const settings = page.getByRole('dialog', { name: '全局设置', exact: true });
+      await settings.getByRole('tab', { name: '外观', exact: true }).click();
+      await settings.getByRole('radio', { name: theme === 'light' ? /明亮/ : /暗色/ }).check();
+      await settings.getByRole('button', { name: '关闭设置', exact: true }).click();
+      for (const width of [980, 1440, 1920]) {
+        await resize(width, 900); await expect(page.locator('.agent-reference-card').last()).toBeVisible();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        await screenshot(`references-${theme}-${width}`);
+      }
+      await page.getByRole('button', { name: '对话全屏', exact: true }).click(); await screenshot(`fullscreen-${theme}`); await input.press('Escape');
+    }
+    await app.evaluate(({ webContents }) => webContents.getAllWebContents().find(item => item.getType() === 'window').setZoomFactor(1.25));
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await screenshot('references-125-percent');
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ passed: true, paidRequests: 0, checks: ['queue/cancel', 'same-turn steering', 'current/new model separation', 'fork isolation', 'fullscreen/Escape/draft', 'collapse/reopen both edges', 'project cards/relations/locate', 'deleted and remote references', 'dark/light desktop 980–1920', '125% reduced motion'], screenshots }));
+  } catch (error) { console.error('Conversation control smoke failure at:', stage); await screenshot('failure').catch(() => {}); throw error; }
+  finally { await app.close(); await fs.rm(root, { recursive: true, force: true }); }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

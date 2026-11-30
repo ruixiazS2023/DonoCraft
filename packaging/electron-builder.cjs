@@ -1,0 +1,62 @@
+const windows = process.platform === 'win32';
+module.exports = {
+  appId: 'com.donocraft.studio',
+  productName: 'DonoCraft',
+  directories: { output: 'dist', buildResources: 'packaging' },
+  artifactName: windows ? 'DonoCraft-${version}-windows-${arch}.${ext}' : 'DonoCraft-${version}-mac-${arch}.${ext}',
+  asar: true,
+  // better-sqlite3 13 ships Node-API prebuilds; the packaged smoke verifies the actual addon.
+  npmRebuild: false,
+  files: [
+    'electron/*.cjs', 'electron/compositions/*.json', 'electron/host-runtime/generated/cordis.mjs', 'electron/plugin-view-sdk.js', 'electron/plugins/**/*', 'electron/prompts/*.cjs', 'shared/*.cjs', 'shared/ui-english.json', 'shared/community.json', 'out/**/*', 'package.json',
+    'media-api/{r2-storage-adapter,storage-adapter,storage-adapter-factory}.cjs',
+    'packaging/update-config.json', 'packaging/update-public-key.pem', 'electron/update-install.sh', 'electron/update-install.ps1',
+    '!electron/plugin-view-prototype.cjs', '!electron/*.test.cjs', '!electron/*smoke*.cjs',
+    '!node_modules/better-sqlite3/{src,deps}/**/*',
+    windows ? '!node_modules/better-sqlite3/prebuilds/{linux*,linuxmusl*,darwin*,win32-arm64}.node' : '!node_modules/better-sqlite3/prebuilds/{linux*,linuxmusl*,win32*,darwin-x64}.node',
+    '!**/*.map',
+  ],
+  asarUnpack: [windows ? 'node_modules/better-sqlite3/prebuilds/win32-x64.node' : 'node_modules/better-sqlite3/prebuilds/darwin-arm64.node'],
+  extraResources: [
+    { from: 'vendor/cordis/LICENSE', to: 'licenses/cordis/LICENSE' },
+    { from: 'vendor/cosmokit/LICENSE', to: 'licenses/cosmokit/LICENSE' },
+    { from: 'build/media', to: 'media' },
+    { from: 'build/media-sources', to: 'media-sources', filter: ['*.tar.xz', '*.tar.gz'] },
+    { from: 'scripts/build-media-tools.cjs', to: 'media-sources/scripts/build-media-tools.cjs' },
+    { from: 'scripts/build-media-windows.sh', to: 'media-sources/scripts/build-media-windows.sh' },
+    { from: 'packaging/media-sources.json', to: 'media-sources/packaging/media-sources.json' },
+    { from: 'packaging/THIRD_PARTY_NOTICES.md', to: 'THIRD_PARTY_NOTICES.md' },
+    { from: 'node_modules/electron/dist/LICENSE', to: 'licenses/Electron-LICENSE' },
+    { from: 'node_modules/electron/dist/LICENSES.chromium.html', to: 'licenses/LICENSES.chromium.html' },
+    { from: 'node_modules', to: 'licenses/javascript', filter: [
+      '**/{LICENSE,LICENSE.md,LICENSE.txt,license,license.md,license.txt,COPYING,NOTICE}',
+      '!electron/**/*',
+    ] },
+  ],
+  win: {
+    target: [{ target: 'nsis', arch: ['x64'] }, { target: 'zip', arch: ['x64'] }],
+    icon: 'build/DonoCraft.ico',
+    signExecutable: false,
+  },
+  nsis: {
+    oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
+    deleteAppDataOnUninstall: false,
+    createDesktopShortcut: true,
+  },
+  mac: {
+    target: [{ target: 'dmg', arch: ['arm64'] }, { target: 'zip', arch: ['arm64'] }],
+    category: 'public.app-category.video',
+    icon: 'build/DonoCraft.icns',
+    minimumSystemVersion: '13.0',
+    identity: '-',
+    notarize: false,
+    hardenedRuntime: true,
+    binaries: ['Contents/Resources/media/ffmpeg', 'Contents/Resources/media/ffprobe'],
+  },
+  dmg: {
+    title: 'DonoCraft 安装',
+    backgroundColor: '#f5f6f8',
+    window: { width: 540, height: 360 },
+    contents: [{ x: 150, y: 160 }, { x: 390, y: 160, type: 'link', path: '/Applications' }],
+  },
+};

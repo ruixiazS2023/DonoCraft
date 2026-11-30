@@ -1,0 +1,10 @@
+const path=require('node:path');
+const {dialog}=require('electron');
+const root=process.env.DONOCRAFT_VIDEO_LIVE_ROOT;
+if(!root||!path.isAbsolute(root))throw new Error('需要独立验收目录');
+dialog.showSaveDialog=async()=>({canceled:false,filePath:path.join(root,'视频生视频实测')});
+dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path.join(root,'input.mp4')]});
+const wan=process.env.DONOCRAFT_VIDEO_LIVE_PROVIDER==='aliyun-wan',factory=wan?'createCloudVideoProvider':'createArkVideoProvider';
+const provider=require(wan?'./cloud-video-providers.cjs':'./ark-video-provider.cjs'),original=provider[factory];
+provider[factory]=options=>original({...options,fetchImpl:async(url,init)=>{const response=await options.fetchImpl(url,init);if(!response.ok){try{const data=await response.clone().json();const code=String(data.error?.code||data.code||response.status).replace(/[^a-zA-Z0-9._-]/g,'').slice(0,100);const message=String(data.error?.message||data.message||'').replaceAll(options.apiKey,'[redacted]').replace(/https?:\/\/[^\s"']+/g,'[URL]').slice(0,300);console.log('供应商拒绝：'+JSON.stringify({code,message}));}catch{console.log('供应商拒绝：HTTP '+response.status);}}return response;}});
+require('./main.cjs');

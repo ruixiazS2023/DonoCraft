@@ -1,0 +1,57 @@
+{
+  "repository": "https://github.com/deepseek-ai/deepseek-harness",
+  "commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+  "path": "vendor/cosmokit",
+  "files": [
+    {
+      "path": "vendor/cosmokit/LICENSE",
+      "gitBlob": "9fdec8c979b135b9433ad31949828f42a8eaa8a6",
+      "sha256": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7"
+    },
+    {
+      "path": "vendor/cosmokit/README.md",
+      "gitBlob": "7cdc1d17041051782955f3394068f7f7c807cd46",
+      "sha256": "fa0a17f50f83cda52ce623c9d42afb4eec1b33689285a0b9d2f655acbca13286"
+    },
+    {
+      "path": "vendor/cosmokit/package.json",
+      "gitBlob": "68a8153db08b194a688a51684f512eeeb4ff0928",
+      "sha256": "7a1ed1aa96cb336f397efbc62bcc24d85828ad9e1892323fa15d94721d1e9711"
+    },
+    {
+      "path": "vendor/cosmokit/src/array.ts",
+      "gitBlob": "18ed5e407fe6932b2ca9eb2267d63deffca3a8cf",
+      "sha256": "cf4de899ecffd66a90d8cef6f4c7d127d31f77f776d8e173d41c30d2d7632cf7"
+    },
+    {
+      "path": "vendor/cosmokit/src/index.ts",
+      "gitBlob": "b6b7144168ae62cf1242fe051baa4ba35babcaa7",
+      "sha256": "1087da74b9c461984e547d524ee766eebcf329a78e4720bff5b60a004ccf6e8c"
+    },
+    {
+      "path": "vendor/cosmokit/src/misc.ts",
+      "gitBlob": "11ed0a8597b12314f99cf39db10fec71cede8067",
+      "sha256": "117617943074ea57c15f216905dacd2f6d1c4c2ff16586f97a7a7a87dbf2141f"
+    },
+    {
+      "path": "vendor/cosmokit/src/string.ts",
+      "gitBlob": "6f7084488196e9d73075dfcdb72cd5998ba6dfe6",
+      "sha256": "5564272b3e15e49235cbe3a8b453f27306baf282d23a893982841670f65d3c04"
+    },
+    {
+      "path": "vendor/cosmokit/src/time.ts",
+      "gitBlob": "6f9065493e56e8a5592704858a51a5d25f605a88",
+      "sha256": "49957c4608465a1fbd738186a92c47fffcd1fc4ba59dbf89524f8a773fe16fe2"
+    },
+    {
+      "path": "vendor/cosmokit/src/types.ts",
+      "gitBlob": "0aab4420c16776750ae4c5891ec3d6c3a1a8231b",
+      "sha256": "cc49c12e4a637f7b0754ff78a8299e9c42fa40ee8c678550af0c538a80146a92"
+    },
+    {
+      "path": "vendor/cosmokit/src/volatile.ts",
+      "gitBlob": "a64c35f253e1619c20b8f95ee32fab0e1eb2684b",
+      "sha256": "937433215595f89da249ec7cabb89e331ff4135a40c6686a95666d2095315e55"
+    }
+  ]
+}

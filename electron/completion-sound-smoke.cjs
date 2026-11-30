@@ -1,0 +1,123 @@
+const { _electron, expect } = require('@playwright/test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+
+async function main() {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'donocraft-sound-'));
+  const screenshots = path.resolve('test-results/completion-sound');
+  await fs.mkdir(screenshots, { recursive: true });
+  const errors = [];
+  const launch = () => _electron.launch({ args: [path.join(__dirname, 'agent-smoke-bootstrap.cjs')], env: { ...process.env, DONOCRAFT_AGENT_SMOKE_ROOT: root } });
+  let app = await launch(), page = await app.firstWindow();
+  const setup = async () => {
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.soundStarted = 0; window.soundEnded = 0; window.soundErrors = 0;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function(...args) {
+        if (!this.src.endsWith('/sounds/dono-complete.wav')) return play.apply(this, args);
+        if (window.rejectCompletionSound) return Promise.reject(Error('fixture audio device unavailable'));
+        this.addEventListener('ended', () => window.soundEnded++, { once: true });
+        this.addEventListener('error', () => window.soundErrors++, { once: true });
+        return play.apply(this, args).then(() => { window.soundStarted++; });
+      };
+    });
+  };
+  await setup();
+  const bridge = (method, ...args) => page.evaluate(({ method, args }) => window.donocraftDesktop[method](...args), { method, args });
+  const count = () => page.evaluate(() => window.soundStarted);
+  const ended = expected => expect.poll(() => page.evaluate(() => window.soundEnded)).toBe(expected);
+  const settings = () => page.locator('.global-settings-dialog');
+  const openPreferences = async (english = false) => {
+    await page.locator('.global-settings-trigger').click();
+    await page.getByRole('tab', { name: english ? 'Preferences' : '个人偏好', exact: true }).click();
+  };
+  const closeSettings = () => settings().getByRole('button', { name: /^(关闭设置|Close settings)$/ }).click();
+  const send = async text => { const input = page.getByRole('textbox', { name: '消息', exact: true }); await input.fill(text); await input.press('Enter'); };
+  const waitStatus = async status => expect.poll(async () => {
+    const active = await bridge('getActiveProject');
+    const turns = (await bridge('listAgentRuns', active.sessionId)).filter(run => run.kind === 'turn');
+    return turns[0]?.status;
+  }).toBe(status);
+  let stage = 'settings preview';
+  try {
+    await page.goto('donocraft://app/projects');
+    await page.getByRole('button', { name: '新建项目', exact: true }).click();
+    await page.waitForURL('donocraft://app/agent');
+    const project = await bridge('getActiveProject');
+    await bridge('saveProviderSettings', { agent: { providerId: 'openai', baseUrl: 'https://fixture.invalid/v1', model: 'fixture-agent', apiKey: 'fixture-agent-key' }, image: { providerId: 'local-demo', baseUrl: '', model: 'demo-v1' }, video: { providerId: 'local-demo', baseUrl: '', model: 'demo-v1' } });
+    await page.reload();
+    assert.equal(await count(), 0);
+    await openPreferences();
+    await expect(page.getByRole('checkbox', { name: '任务完成提示音', exact: true })).toBeChecked();
+    await page.getByRole('button', { name: '试听提示音', exact: true }).click();
+    await ended(1);
+    await page.screenshot({ path: path.join(screenshots, 'preferences-chinese.png') });
+    await closeSettings();
+    stage = 'successful live turn';
+    await send('声音验收成功'); await waitStatus('completed'); await ended(2);
+    assert.equal(await count(), 2);
+    await page.reload();
+    assert.equal(await count(), 0, 'historical completed turns do not replay');
+    stage = 'disabled sound';
+    await openPreferences();
+    await page.getByRole('checkbox', { name: '任务完成提示音', exact: true }).uncheck();
+    await closeSettings();
+    await send('声音关闭后成功'); await waitStatus('completed'); assert.equal(await count(), 0);
+    await openPreferences();
+    await page.getByRole('checkbox', { name: '任务完成提示音', exact: true }).check();
+    await closeSettings();
+    stage = 'failure and stop';
+    await send('异常验收：权限拒绝'); await waitStatus('failed'); assert.equal(await count(), 0);
+    await send('对话控制验收停止');
+    await expect.poll(() => app.evaluate(() => Boolean(globalThis.agentSmokeControl))).toBe(true);
+    await page.getByRole('button', { name: '停止这一轮', exact: true }).click();
+    await waitStatus('stopped'); assert.equal(await count(), 0);
+    stage = 'completion away from conversation and in background';
+    await app.evaluate(() => { delete globalThis.agentSmokeControl; });
+    await send('对话控制验收后台完成');
+    await expect.poll(() => app.evaluate(() => Boolean(globalThis.agentSmokeControl))).toBe(true);
+    await page.goto('donocraft://app/projects');
+    await page.waitForFunction(() => window.donocraftDesktop);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide());
+    await app.evaluate(() => globalThis.agentSmokeControl.release());
+    await waitStatus('completed'); await ended(1); assert.equal(await count(), 1);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].show());
+    stage = 'preference restart persistence and English';
+    await openPreferences();
+    await page.getByRole('checkbox', { name: '任务完成提示音', exact: true }).uncheck();
+    await closeSettings();
+    await app.close();
+    app = await launch(); page = await app.firstWindow(); await setup(); await page.reload();
+    await openPreferences();
+    await expect(page.getByRole('checkbox', { name: '任务完成提示音', exact: true })).not.toBeChecked();
+    assert.equal(await count(), 0);
+    await page.getByRole('tab', { name: '外观', exact: true }).click();
+    await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+    await page.getByRole('tab', { name: 'Preferences', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: 'Task completion sound', exact: true })).not.toBeChecked();
+    stage = 'audio unavailable';
+    await page.evaluate(() => { window.rejectCompletionSound = true; });
+    await page.getByRole('button', { name: 'Preview sound', exact: true }).click();
+    await expect(page.locator('.agent-memory-work [role="alert"]')).toContainText('Could not play the sound');
+    await page.evaluate(() => { window.rejectCompletionSound = false; });
+    await page.getByRole('button', { name: 'Preview sound', exact: true }).click(); await ended(1);
+    assert.equal(await count(), 1, 'manual preview is available even with automatic sound disabled');
+    await page.screenshot({ path: path.join(screenshots, 'preferences-english.png') });
+    const toggle = page.getByRole('checkbox', { name: 'Task completion sound', exact: true });
+    await toggle.focus(); await toggle.press('Space'); await expect(toggle).toBeChecked();
+    await page.reload(); assert.equal(await count(), 0);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('donocraft:agent-feedback')).completionSound), true);
+    assert.equal(await page.evaluate(() => window.soundErrors), 0);
+    assert.deepEqual(errors, []);
+    console.log('Completion sound smoke passed: actual local WAV decoded/played/ended; one success cue, disabled/failure/stop/history silent; background/project-library completion; restart preference, English/Chinese, keyboard and playback failure. No paid calls.');
+  } catch (error) {
+    console.error('Sound smoke failed at', stage);
+    await page.screenshot({ path: path.join(screenshots, 'failure.png') }).catch(() => {});
+    throw error;
+  } finally { await app.close(); await fs.rm(root, { recursive: true, force: true }); }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

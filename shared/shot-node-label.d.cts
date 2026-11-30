@@ -1,0 +1,1 @@
+export function shotNodeLabel(node: { data: { kind: string; label: string; referenceVersionId?: string; mediaArtifactId?: string; generationDraft?: unknown } }, shot: { title: string } | null | undefined, config?: { durationSeconds: number; model?: string; videoInputMode?: string; videoTaskType?: string } | null): string;

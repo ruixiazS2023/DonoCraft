@@ -1,0 +1,70 @@
+const { _electron, expect } = require('@playwright/test');
+const { openProduction } = require('./unified-smoke-navigation.cjs');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises'), path = require('node:path'), os = require('node:os');
+const { runTool, hashFile } = require('./media-library.cjs');
+async function main() {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'donocraft-board-notes-')), out = path.resolve('test-results/storyboard-notes');
+  await fs.mkdir(out, { recursive: true });
+  await runTool('ffmpeg', ['-v', 'error', '-loop', '1', '-i', path.join(__dirname, 'fixtures/reference.png'), '-vf', 'scale=640:360', '-r', '24', '-t', '2', '-c:v', 'libx264', '-threads', '2', '-pix_fmt', 'yuv420p', path.join(root, 'take-1.mp4')]);
+  const app = await _electron.launch({ args: [path.join(__dirname, 'storyboard-smoke-bootstrap.cjs')], env: { ...process.env, DONOCRAFT_SMOKE_ROOT: root } });
+  let page, stage = 'setup';
+  try {
+    page = await app.firstWindow(); page.setDefaultTimeout(10000); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    const call = (method, ...args) => page.evaluate(({ method, args }) => window.donocraftDesktop[method](...args), { method, args });
+    await page.waitForFunction(() => Boolean(window.donocraftDesktop)); const project = await call('createProject'), shots = [];
+    for (let i = 0; i < 8; i++) shots.push(await call('createShot', project.sessionId, { title: `故事板镜头${i + 1}` }));
+    const video = await call('registerVideoArtifact', project.sessionId, shots[0].id);
+    await expect.poll(async () => (await call('listMedia', project.sessionId)).items.find(item => item.artifact_id === video.id)?.status).toBe('ready'); await call('selectArtifact', project.sessionId, video.id);
+    await call('listJobs', project.sessionId); await app.evaluate((_electron, args) => globalThis.storyboardSmoke.seed(args.project, args.shots), { project, shots });
+    const before = await call('readWorkspace', project.sessionId);
+    await call('writeWorkspace', project.sessionId, { ...before, currentCut: [shots[1].id, shots[0].id, shots[2].id], descriptions: { [shots[0].id]: '人物走进房间，抬起头。' } });
+    await page.goto('donocraft://app/agent'); await openProduction(page);
+  const open = async () => { await page.getByRole('navigation', { name: '创作快捷入口', exact: true }).getByRole('button', { name: '分镜板', exact: true }).click(); };
+    await open(); const board = page.getByRole('region', { name: '分镜板', exact: true }), item = shot => board.locator(`.storyboard-item[data-shot-id="${shot.id}"]`);
+    await expect(board.locator('.storyboard-item')).toHaveCount(3); await expect(item(shots[1]).locator('.storyboard-preview-caption')).toContainText('已采用首帧'); await expect(item(shots[2]).locator('.storyboard-preview-caption')).toContainText('候选');
+    await expect(item(shots[0]).locator('.storyboard-details')).toHaveJSProperty('open', false);
+    await expect(item(shots[0]).locator('.storyboard-annotations')).toBeHidden();
+    await item(shots[0]).locator('.storyboard-details > summary').click();
+    await expect(item(shots[0]).locator('.storyboard-annotations')).toBeVisible();
+    await expect(item(shots[0]).locator('.storyboard-annotations')).not.toContainText('未标注');
+    await item(shots[0]).locator('.storyboard-details > summary').click();
+    await expect(item(shots[0])).toContainText('人物走进房间'); await expect(item(shots[0])).toContainText('镜头描述');
+    const previousJobs = (await call('listJobs', project.sessionId)).jobs.map(j => [j.id, j.status, j.selected]), originalConfigs = (await call('readWorkspace', project.sessionId)).configs;
+    stage = 'manual annotation save, focus and persistence';
+    const edit = item(shots[0]).getByRole('button', { name: '编辑故事板 S01', exact: true }); await edit.click();
+    const dialog = page.getByRole('dialog', { name: 'S01 故事板标注', exact: true });
+    for (const [label, text] of [['景别与视角', '中近景，侧面'], ['运镜', '缓慢推近'], ['动作与画面', '人物握紧手中的钥匙'], ['台词与声音', '等等，门外有人。'], ['下一镜衔接', '切到钥匙特写，保持动作方向']]) await dialog.getByRole('textbox', { name: label, exact: true }).fill(text);
+    await page.screenshot({ path: path.join(out, 'editor.png') });
+    await dialog.getByRole('button', { name: '保存故事板标注', exact: true }).click(); await expect(dialog).toHaveCount(0); await expect(edit).toBeFocused();
+    await expect(item(shots[0])).toContainText('手工标注'); await expect(item(shots[0])).toContainText('中近景，侧面');
+    assert.equal((await call('readWorkspace', project.sessionId)).storyboardNotes[shots[0].id].camera, '缓慢推近');
+    await page.reload(); await open(); await expect(item(shots[0])).toContainText('门外有人');
+    stage = 'cancel and conflict do not overwrite'; await edit.click(); await dialog.getByRole('textbox', { name: '运镜', exact: true }).fill('不保存'); await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(item(shots[0])).toContainText('缓慢推近');
+    await edit.click(); const remote = await call('readWorkspace', project.sessionId); await call('writeWorkspace', project.sessionId, { ...remote, storyboardNotes: { ...remote.storyboardNotes, [shots[0].id]: { ...remote.storyboardNotes[shots[0].id], camera: '其他窗口固定机位' } } });
+    await dialog.getByRole('button', { name: '保存故事板标注', exact: true }).click(); await expect(dialog.getByRole('alert')).toContainText('其他窗口修改'); await dialog.getByRole('button', { name: '关闭故事板标注', exact: true }).click();
+    await expect(item(shots[0])).toContainText('其他窗口固定机位');
+    stage = 'desktop grid, table, themes and zoom';
+    for (const width of [980, 1440]) {
+      await app.evaluate(({ BrowserWindow }, width) => { const w = BrowserWindow.getAllWindows()[0]; w.setMinimumSize(860, 600); w.setContentSize(width, 900); }, width); await page.setViewportSize({ width, height: 900 });
+      assert.equal(await board.evaluate(e => e.scrollWidth <= e.clientWidth + 1), true); await page.screenshot({ path: path.join(out, `grid-${width}.png`) });
+      await edit.click(); await dialog.getByRole('textbox', { name: '运镜', exact: true }).fill('固定机位'); await dialog.getByRole('button', { name: '保存故事板标注', exact: true }).click();
+    }
+    await board.getByRole('tab', { name: '镜头表格', exact: true }).click(); await expect(board.getByRole('table')).toContainText('钥匙'); await page.screenshot({ path: path.join(out, 'table.png') });
+    await board.getByRole('tab', { name: '联系表', exact: true }).click();
+    await page.getByRole('button', { name: '全局设置', exact: true }).click(); await page.getByRole('tab', { name: '外观', exact: true }).click(); await page.getByRole('radio', { name: /明亮/ }).check(); await page.getByRole('button', { name: '关闭设置', exact: true }).click();
+    await edit.click(); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.25)); await dialog.getByRole('textbox', { name: '运镜', exact: true }).fill('缓慢后退'); await dialog.getByRole('button', { name: '保存故事板标注', exact: true }).click(); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+    await page.screenshot({ path: path.join(out, 'light.png') });
+    stage = 'range, order and linked fallback are preserved';
+    await board.getByRole('button', { name: '上移 S01', exact: true }).click(); assert.equal((await call('readWorkspace', project.sessionId)).currentCut[0], shots[0].id);
+    await edit.click(); await dialog.getByRole('button', { name: '清空手工标注', exact: true }).click(); await dialog.getByRole('button', { name: '保存故事板标注', exact: true }).click(); await expect(item(shots[0])).toContainText('人物走进房间');
+    assert.equal((await call('readWorkspace', project.sessionId)).storyboardNotes[shots[0].id], undefined);
+    await board.getByRole('button', { name: '查看全部镜头', exact: true }).click(); await expect(board.locator('.storyboard-item')).toHaveCount(8);
+    await item(shots[7]).getByRole('button', { name: '编辑故事板 S08', exact: true }).click(); const empty = page.getByRole('dialog', { name: 'S08 故事板标注', exact: true }); await expect(empty).toContainText('尚无可预览画面'); await empty.getByRole('textbox', { name: '景别与视角', exact: true }).fill('远景'); await empty.getByRole('button', { name: '保存故事板标注', exact: true }).click();
+    await board.getByRole('button', { name: '查看当前成片', exact: true }).click(); await expect(board.locator('.storyboard-item')).toHaveCount(3); assert.equal((await call('readWorkspace', project.sessionId)).storyboardNotes[shots[7].id].framing, '远景');
+    assert.deepEqual((await call('listJobs', project.sessionId)).jobs.map(j => [j.id, j.status, j.selected]), previousJobs); assert.deepEqual((await call('readWorkspace', project.sessionId)).configs, originalConfigs); assert.equal(await hashFile(path.join(project.rootPath, video.relativePath)), video.sha256);
+    await edit.click(); await call('createProject'); await openProduction(page); await expect(dialog).toHaveCount(0); assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ passed: true, generatedJobs: 0, paidRequests: 0, out }));
+  } catch (error) { console.error('Storyboard notes smoke at:', stage); if (page) await page.screenshot({ path: path.join(out, 'failure.png') }).catch(() => {}); throw error; } finally { await app.close(); }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

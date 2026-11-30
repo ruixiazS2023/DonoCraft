@@ -1,0 +1,114 @@
+/* The existing palette is the default. Light-only tokens below replace legacy
+   literals through their dark fallbacks, preserving the current dark appearance. */
+:root {
+  color-scheme: dark;
+  --theme-color-scheme: dark;
+  --wb-grid: #303538;
+  --wb-minimap-mask: #0b0e10b3;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --theme-color-scheme: light;
+  --bg: #f5f6f2;
+  --surface: #ffffff;
+  --surface-2: #eff2ed;
+  --surface-3: #e5ebe5;
+  --line: #d4ddd6;
+  --line-strong: #708578;
+  --text: #23332d;
+  --muted: #50635a;
+  --subtle: #586c60;
+  --amber: #87501b;
+  --amber-bright: #89521f;
+  --cyan: #216653;
+  --blue: #326394;
+  --violet: #70548b;
+  --danger: #ac3b32;
+  --wb-bg: var(--bg);
+  --wb-canvas: #edf1ec;
+  --wb-panel: var(--surface);
+  --wb-raised: var(--surface-2);
+  --wb-line: var(--line);
+  --wb-text: var(--text);
+  --wb-muted: var(--muted);
+  --wb-dim: var(--subtle);
+  --wb-accent: var(--cyan);
+  --wb-processing: #286780;
+  --wb-warning: var(--amber);
+  --wb-error: var(--danger);
+  --wb-danger: var(--danger);
+  --wb-hover: var(--surface-3);
+  --wb-menu: var(--surface);
+  --wb-grid: #b6c5b9;
+  --wb-minimap-mask: #edf1ecb3;
+  --wb-shadow: 0 12px 32px #253b2e1a, 0 1px 0 #fff inset;
+  --theme-panel: var(--surface);
+  --theme-input: #fcfdfb;
+  --theme-raised: var(--surface-2);
+  --theme-hover: var(--surface-3);
+  --theme-menu: var(--wb-menu);
+  --theme-selected: #e0eee5;
+  --theme-selected-tab: #ffffff;
+  --theme-accent-line: #6b9584;
+  --theme-warning-soft: #f6ecdd;
+  --theme-warning-line: #b49265;
+  --theme-error-soft: #f9e9e5;
+  --theme-error-line: #c2867b;
+  --theme-info-soft: #e9eff7;
+  --theme-line: var(--line);
+  --theme-line-strong: var(--line-strong);
+  --theme-text: var(--text);
+  --theme-muted: var(--muted);
+  --theme-dim: var(--subtle);
+  --theme-error: var(--danger);
+  --theme-warning: var(--amber);
+  --theme-info: var(--blue);
+  --theme-review: #655775;
+  --theme-accent: var(--cyan);
+  --theme-on-accent: #ffffff;
+  --theme-accent-hover: #195442;
+  --theme-warning-hover: #754318;
+  --theme-preview: #eaf0e9;
+  --theme-preview-overlay: #fcfdfbe6;
+  --theme-highlight: #2166531a;
+  --theme-highlight-line: #21665366;
+  --xy-edge-stroke: #708578;
+  --xy-edge-stroke-selected: var(--wb-accent);
+  --xy-connectionline-stroke: var(--wb-accent);
+  --xy-attribution-background-color: #ffffffcc;
+}
+
+.appearance-settings-panel, .feedback-settings-panel { max-width: 660px; padding: 28px; }
+.appearance-settings-panel h3, .feedback-settings-panel h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.appearance-settings-panel p, .feedback-settings-panel p { margin: 0 0 28px; color: var(--wb-muted); font-size: 13px; line-height: 1.7; }
+.feedback-group { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; font-size: 14px; }
+.feedback-group strong { user-select: text; }
+.feedback-group button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; }
+.appearance-settings-panel fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.appearance-settings-panel legend { margin-bottom: 14px; padding: 0; font-weight: 600; }
+.appearance-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.appearance-option { min-width: 0; display: grid; gap: 10px; padding: 12px; border: 1px solid var(--wb-line); border-radius: 8px; background: var(--wb-panel); cursor: pointer; transition: border-color var(--wb-motion), background-color var(--wb-motion); }
+.appearance-option:hover { border-color: var(--wb-dim); }
+.appearance-option:has(input:checked) { border-color: var(--wb-accent); box-shadow: 0 0 0 1px var(--wb-accent); }
+.appearance-option:has(input:focus-visible) { outline: 2px solid var(--wb-accent); outline-offset: 4px; }
+.appearance-option-label { display: flex; align-items: center; gap: 8px; }
+.appearance-option-label strong { font-size: 13px; font-weight: 600; }
+.workbench .appearance-option input { width: 16px; height: 16px; min-height: 0; margin: 0 0 0 auto; padding: 0; accent-color: var(--wb-accent); cursor: pointer; }
+.appearance-option small { color: var(--wb-muted); font-size: 12px; }
+.appearance-settings-panel .appearance-error { margin-top: 20px; color: var(--wb-error); }
+.appearance-preview { --preview-bg: #edf1ec; --preview-panel: #ffffff; --preview-line: #d4ddd6; --preview-accent: #216653; height: 124px; overflow: hidden; border: 1px solid var(--preview-line); border-radius: 5px; background: var(--preview-bg); }
+.appearance-preview[data-preview-theme="dark"] { --preview-bg: #101315; --preview-panel: #181d20; --preview-line: #303a40; --preview-accent: #8ee4ce; }
+.appearance-preview-bar { display: flex; align-items: center; gap: 8px; height: 23px; padding: 0 9px; border-bottom: 1px solid var(--preview-line); background: var(--preview-panel); }
+.appearance-preview-bar i { width: 7px; height: 7px; border: 1px solid var(--preview-accent); border-radius: 50%; }
+.appearance-preview-bar span { width: 27px; height: 3px; background: var(--preview-line); }
+.appearance-preview-body { display: grid; grid-template-columns: 20% 38% 1fr; height: calc(100% - 23px); }
+.appearance-preview-body > div { display: flex; flex-direction: column; gap: 8px; padding: 12px 8px; border-right: 1px solid var(--preview-line); background: var(--preview-panel); }
+.appearance-preview-body > div:last-child { border: 0; background: var(--preview-bg); }
+.appearance-preview-body i { display: block; height: 5px; border-radius: 2px; background: var(--preview-line); }
+.appearance-preview-body i:first-child { width: 60%; background: var(--preview-accent); }
+.appearance-preview-body > div:last-child i { width: 100%; height: 25px; background: var(--preview-panel); border: 1px solid var(--preview-line); }
+
+.interface-language { display: grid; gap: 8px; max-width: 360px; margin: 20px 0 12px; color: var(--wb-text); }
+.interface-language select { min-height: 36px; }
+:root[lang="en"] .global-settings-navigation button { align-items: flex-start; text-align: left; }
+:root[lang="en"] .global-settings-navigation button span { white-space: normal; }

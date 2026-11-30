@@ -1,0 +1,36 @@
+{
+  "format": 2,
+  "api": "^1.0.0",
+  "runtime": "web",
+  "entry": "index.js",
+  "resources": [],
+  "id": "local.studio-layouts",
+  "name": "组合编剧工作台",
+  "version": "0.1.0",
+  "description": "复用编剧工作室公开视图组合工作区；演示显式依赖、停用失效与整体分享。",
+  "tools": [],
+  "contributes": {
+    "workspaces": [
+      {
+        "name": "composed_studio",
+        "title": "组合编剧工作台",
+        "primary": {
+          "view": "notebook",
+          "plugin": "local.screenwriter-studio"
+        },
+        "secondary": {
+          "view": "characters",
+          "plugin": "local.screenwriter-studio",
+          "width": 300
+        }
+      }
+    ]
+  },
+  "dependencies": {
+    "local.screenwriter-studio": "^0.6.0"
+  },
+  "examples": [],
+  "publisher": {
+    "type": "local"
+  }
+}

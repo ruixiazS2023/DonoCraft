@@ -1,0 +1,108 @@
+/* Chromium renders these pickers in the top layer, including inside dialogs and zoomed nodes. */
+.workbench select,
+.workbench select::picker(select) {
+  appearance: base-select;
+}
+.workbench select {
+  cursor: pointer;
+  align-items: center;
+  gap: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workbench select:disabled { cursor: not-allowed; opacity: .5; }
+.workbench select::picker-icon {
+  flex-shrink: 0;
+  color: var(--wb-dim);
+  transition: rotate var(--wb-motion) var(--wb-ease);
+}
+.workbench select:open::picker-icon { rotate: 180deg; }
+.workbench select::picker(select), .studio-suggestions {
+  padding: 5px;
+  border: 1px solid var(--theme-line-strong, #4a5962);
+  border-radius: 8px;
+  background: var(--wb-menu);
+  color: var(--wb-text);
+  box-shadow: var(--wb-shadow);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  max-height: min(320px, 50dvh);
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  animation: studio-picker-enter var(--wb-motion) var(--wb-ease);
+}
+.workbench select::picker(select) { min-width: max(anchor-size(width), 160px); margin-block: 5px; }
+.workbench .agent-work-heading select::picker(select) { min-width: 240px; width: 280px; }
+.workbench select option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.workbench select option:is(:hover, :focus-visible) { background: var(--wb-hover); outline: 0; }
+.workbench select option:checked { background: var(--theme-selected, #2c423e); color: var(--wb-accent); }
+.workbench select option:disabled { color: var(--wb-dim); opacity: .55; cursor: not-allowed; }
+.workbench select option::checkmark { color: var(--wb-accent); }
+.workbench select optgroup { padding-block: 4px; color: var(--wb-muted); }
+.model-select-shell > svg { display: none; }
+.workbench .model-select-shell select { padding-right: 12px; }
+/* Keep the icon outside select: React does not support a customizable select button. */
+.workbench .agent-composer .agent-mode { opacity: 1; background: transparent; border-color: transparent; color: transparent; font-size: 0; }
+.workbench .agent-mode-control > .agent-mode-icon { color: var(--agent-mode-color); }
+.workbench .agent-mode option { font-size: 13px; }
+.workbench .agent-mode::picker-icon { display: none; }
+.workbench .agent-mode:focus-visible { outline: 0; }
+
+.studio-suggestion-field {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  anchor-scope: --studio-suggestion;
+}
+.studio-suggestion-field > input { anchor-name: --studio-suggestion; }
+.studio-suggestions {
+  position: fixed;
+  position-anchor: --studio-suggestion;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(left);
+  width: max(anchor-size(width), 160px);
+  position-try-fallbacks: flip-block, flip-inline;
+  margin: 5px 0;
+}
+.studio-suggestions:popover-open { display: grid; gap: 2px; }
+.workbench .studio-suggestions > button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.workbench .studio-suggestions > button:is(:hover, [data-active="true"]) { background: var(--wb-hover); }
+.workbench .studio-suggestions > button[aria-selected="true"] { color: var(--wb-accent); }
+.model-input-with-icon > .studio-suggestion-field { flex: 1; }
+.workbench .model-input-with-icon .studio-suggestion-field > input { height: 42px; padding: 0 11px; border: 0; background: transparent; outline: 0; box-shadow: none; }
+.workbench .model-input-with-icon:focus-within, .workbench .model-select-shell select:focus-visible { border-color: var(--wb-accent); box-shadow: 0 0 0 2px var(--theme-highlight, #8ee4ce1a); }
+@keyframes studio-picker-enter { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 800px) {
+  .workbench select option, .workbench .studio-suggestions > button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workbench select::picker(select), .studio-suggestions { animation: none; }
+  .workbench select::picker-icon { transition: none; }
+}

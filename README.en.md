@@ -1,36 +1,25 @@
 # DonoCraft
 
-**Turn your story into the next scene.** A local-first desktop workspace for AI video creation.
+[简体中文](README.md) · [Sample project](examples/night-train/README.md) · [Support](SUPPORT.md)
 
-[Website & downloads](https://www.donocraft.com/) · [Installation](https://www.donocraft.com/install.html?lang=en) · [Release notes](https://www.donocraft.com/changelog.html?lang=en) · [中文](README.md)
+DonoCraft is a local-first desktop workspace for AI video production. Work with Dono on scripts and shots, review proposals and generation costs, compare takes, and export a chosen cut. Projects live on your machine and you configure your own model providers.
 
-Work with **Dono**, your creative assistant, to organize scripts, references and shots, connect models of your choice, generate images, video and voice, compare versions, preview and export your work.
+## Run from source
 
-![DonoCraft workspace — Chinese interface](assets/workspace-2026-10-17.webp)
+Use [Node.js](https://nodejs.org/) **22.23.2**. FFmpeg and FFprobe are required for media preview and export. On macOS you can use Homebrew or build the pinned media tools. For Windows development, put `ffmpeg.exe` and `ffprobe.exe` into `build/media/`. See the [build guide](docs/BUILD.md).
 
-*Previously published website screenshot from October 2026. Includes generated media; the installed version may look different.*
+```sh
+npm ci
+node node_modules/electron/install.js
+npm run desktop
+```
 
-## Getting started
+Create projects offline and try the [Night Train sample](examples/night-train/README.md) with no model calls. To try plugins, install the bundled Screenwriter Studio from the Plugins panel and open it with the canvas tab bar's plus menu.
 
-1. Download the current release from the official website: **macOS Apple Silicon / ARM64** or **Windows x64**.
-2. Connect to the internet to start the **30-day free software trial**, with no registration or activation code required.
-3. Create a local project and configure the model services you need using your own API keys.
-4. Import a script or references, review Dono's proposals, and confirm generation tasks before submitting them.
-5. Choose versions, check the result, preview and export.
+## Models and data
 
-## Before you begin
+Enter your own endpoint, model, and API key in Settings. Providers may charge for conversation and generation. Review the generation request before confirming. Projects are stored locally. Remote providers receive the context and assets needed for a request. Keep your local API key configuration private.
 
-- DonoCraft is an early MVP trial. Model credits are not included; chat and generation may incur charges from your chosen providers.
-- Projects and assets are stored locally. Remote model services receive the inputs needed for your request. Local-first does not mean offline inference. Read the [data policy](https://www.donocraft.com/privacy.html?lang=en).
-- macOS builds are not Apple-notarized; Windows builds do not have a formal distribution signature. See the installation guide.
-- Review continuity, subtitles and final output yourself. Back up projects before upgrading or moving them.
+Workflows that send original video to a model use your own [private R2 storage](docs/MEDIA_STORAGE_ADAPTER.md#桌面本地视频). Local editing, preview, and export work without R2. Source builds ship with the update feed disabled. Previously published installers follow their original version rules.
 
-## Feedback
-
-[Report an issue](https://github.com/ruixiazS2023/DonoCraft/issues) or join the trial feedback QQ group: **1129809664**.
-
-Issues are public. Remove API keys, private scripts, personal assets and sensitive configuration before posting. See [support guidance](SUPPORT.md).
-
-## Repository scope
-
-This repository contains product information, public screenshots and feedback resources only. **The DonoCraft application is not open source, and its source code is not included.** Public visibility does not grant a license to redistribute the application, branding or assets. See [NOTICE](NOTICE.md).
+Run `npm run typecheck`, `npm test`, and `npm run desktop:host-smoke` for development checks. DonoCraft's own source and examples are [MIT](LICENSE). See [NOTICE](NOTICE.md) for branding and third-party materials.

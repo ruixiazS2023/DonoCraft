@@ -1,0 +1,43 @@
+{
+  "api": 1,
+  "id": "official.default",
+  "mode": "default",
+  "plugins": [
+    {
+      "use": "official.project-state"
+    },
+    {
+      "use": "official.policy"
+    },
+    {
+      "use": "official.models"
+    },
+    {
+      "use": "official.settings"
+    },
+    {
+      "use": "official.extensions"
+    },
+    {
+      "use": "official.updates"
+    },
+    {
+      "use": "official.screenwriting"
+    },
+    {
+      "use": "official.project-tools"
+    },
+    {
+      "use": "official.dono-extensions"
+    },
+    {
+      "use": "official.dono"
+    },
+    {
+      "use": "official.workbench.default"
+    },
+    {
+      "use": "official.projects"
+    }
+  ]
+}
